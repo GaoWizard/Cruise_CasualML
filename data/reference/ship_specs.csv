@@ -1,0 +1,9 @@
+ship,ship_class,maiden_voyage_date,gross_tonnage,capacity,crew,staterooms,length_ft,speed_knots,passenger_decks,spec_source_url,spec_source_note
+Disney Magic,Magic,1998-07-30,84000,2713,950,875,984,21.5,11,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Wonder,Magic,1999-08-15,84000,2713,950,875,984,21.5,11,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Dream,Dream,2011-01-26,130000,4000,1458,1250,1115,22,14,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Fantasy,Dream,2012-03-31,130000,4000,1458,1250,1115,22,14,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Wish,Wish,2022-07-14,144000,4000,1555,1254,1119,23,15,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Treasure,Wish,2024-12-21,144000,4000,1555,1246,1119,19.5,15,https://disneyexperiences.com/app/uploads/2025/02/Final-DCL-Disney-Connect-Fact-SheetQ2.pdf,Disney Experiences fleet fact sheet
+Disney Destiny,Wish,2025-11-20,144000,4000,1555,1256,1119,23,15,https://disneycruise.disney.go.com/en-ca/faq/disney-destiny/sailings/,Maiden voyage from Disney FAQ; ship dimensions use Wish-class public specifications
+Disney Adventure,Global,2026-03-10,208108,6700,2300,2111,1122,22,19,https://disneyblog.com/cruise/ships/disney-adventure/,Public ship guide based on Disney Cruise Line data; maiden date cross-checked with public DCL reporting

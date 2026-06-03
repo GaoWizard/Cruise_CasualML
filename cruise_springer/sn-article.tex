@@ -1,0 +1,1279 @@
+% !TeX program = xelatex
+\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}
+
+\usepackage[UTF8,scheme=plain]{ctex}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage[title]{appendix}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{makecell}
+\usepackage{longtable}
+\usepackage{url}
+\usepackage{xurl}
+
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+
+\graphicspath{{../reports/figures/}{reports/figures/}{figures/}}
+
+\begin{document}
+
+\title[Disney 邮轮价格中的外部需求与因果证据]{外部需求、动态定价与 Disney 邮轮价格中的因果证据}
+
+\author*[1]{\fnm{Rong} \sur{Gao}}\email{1000466600@smail.shnu.edu.cn}
+\affil*[1]{\orgname{Shanghai Normal University}, \orgaddress{\city{Shanghai}, \country{China}}}
+
+\abstract{本文基于 Disney Cruise Price Tracker 的历史公开报价数据，研究 Disney 邮轮价格中的外部需求冲击、动态定价特征和节假日窗口效应。样本包含 178,233 条建模记录，覆盖 180 个独立航次、8 艘 Disney 邮轮和 4 类舱型。本文首先构建包含历史价格变量的完整预测模型，再构建去除历史价格变量的结构解释模型，以区分预测能力和价格机制解释。结果显示，完整预测模型在时间留出测试集上的 MAE 为 19.28 美元/晚，结构解释模型的 $R^2$ 仍达到 0.783；在结构模型中，假期需求变量组的重要性仅次于舱型变量。进一步使用双重机器学习估计发现，在控制舱型、航线、船只、设施、提前期和观察时点后，重大节假日前后 7 天内出发对应约 26.23\% 的每晚价格溢价。研究表明，Disney 邮轮价格既体现产品属性分层，也受到家庭游客出行日历约束的显著影响。}
+
+\keywords{Disney 邮轮, 动态定价, 假期需求, 收益管理, 机器学习, 双重机器学习}
+
+\maketitle
+\section{引言}
+
+邮轮旅游是典型的复合型旅游产品。一次邮轮度假同时包含交通、住宿、餐饮、娱乐、目的地停靠、港口服务和船上主题体验，因此其价格并不能被简单理解为“船票价格”。从旅游经济学角度看，邮轮价格同时反映产品属性、服务质量、目的地吸引力、出发时间、舱位供给、消费者预订时机和企业收益管理策略。Disney Cruise Line 又具有鲜明的家庭度假和主题娱乐属性，学校假期、暑假、寒假、感恩节、圣诞节和新年等日历性需求冲击很可能对价格形成产生重要影响。
+
+
+
+
+
+本文研究的问题是：在控制舱型、航线、船只、设施、季节和提前预订时间之后，假期需求变量组是否仍然能够解释 Disney 邮轮价格差异？进一步地，重大节假日前后 7 天内出发是否对应更高的每晚价格？与只做价格预测不同，本文的研究目标是解释Disney Cruise Line的价格机制：既关注我们设计的模型能否预测价格，也关注哪些旅游产品属性和外部需求因素在价格形成中起作用。
+
+
+本文使用 Disney Cruise Price Tracker 的历史价格数据，整理得到 178,233 条建模记录，并基于这些记录设计了两类模型，。第一类是完整预测模型，包含历史价格滞后项和滚动均价，目的是检验模型对未来观察价格的预测能力。第二类是结构解释模型，去除历史价格变量，只保留产品属性、时间变量和外部需求变量，目的是考察哪些结构性因素与价格差异相关。最后，本文使用双重机器学习方法估计“重大节假日前后 7 天内出发”对每晚价格的准因果效应。
+
+
+本文的研究贡献主要有三点。
+第一，在 Disney 邮轮价格研究中引入假期需求变量组，把分析从产品内部属性扩展到家庭旅游需求冲击。
+第二，通过完整预测模型和结构解释模型区分“预测准确性”和“价格机制解释”，避免历史价格变量掩盖其他旅游因素。第三，在观察数据条件下使用双重机器学习估计节假日出发窗口的价格效应，并明确讨论其识别假设和局限。
+
+
+本文结构如下，首先，我们将概述从研究方法，定价与收益的角度收集来的邮轮行业的学术文献。接着，我们会讲述数据收集与方法论。第三部分，我们将展示实验结果并进行分析。最后，我们提出结论，管理建议，局限性以及对未来研究的建议。
+
+
+\section{文献综述}
+
+
+\subsection{邮轮定价与收益管理研究}
+
+价格被视为邮轮需求的决定因素之一，但并非唯一因素。Li 和 Kwortnik 的论文将价格识别为邮轮选择的重要决定因素，但其重要性会因船只等级而不同。该研究报告中，标准邮轮线路、高端市场和 extraordinary 类别的价格重要性分别为 55\%、48\% 和 40\%\citep{li2017categorizing}。
+面向消费者的市场分析（如 NerdWallet）也指出 Disney 邮轮价格随舱型、航程、目的地和出行时间变化，并相对部分家庭友好型竞品存在溢价，说明该价格问题具有现实消费意义\textbackslash{}citep\{nerdwallet2026disneycruiseprices\}。 
+
+
+
+邮轮价格研究通常与特征价格模型和收益管理研究相联系。Espinet-Rius、Fluvià-Font、Rigall-Torrent 和 Oliveras-Corominas 的邮轮特征价格研究使用 36,000 多条真实价格记录，发现航程晚数、出发日期、距离出发天数、住宿类型和船上设施都会影响邮轮价格\citep{espinetrius2018hedonic}。该研究说明，邮轮价格可以被理解为不同旅游属性的市场价值之和。
+
+
+Niavis 和 Tsiotas 对地中海邮轮产品价格进行分解，区分旅游属性和交通属性，并使用特征价格模型估计各类属性对最终价格的贡献\citep{niavis2018decomposing}。该研究强调，邮轮产品价格具有高度复杂性，因为它同时包含目的地吸引力、船上服务、交通距离和企业市场定位等因素。这为本文将舱型、航线、船只规格和设施纳入模型提供了理论依据。
+
+
+收益管理文献进一步说明，邮轮定价不同于航空和酒店。Maddah、Moussawi-Haidar、El-Taha 和 Rida 的动态邮轮收益管理研究指出，邮轮公司同时面对舱位类别和救生艇座位等多重容量约束，而不是航空座位或酒店房间这类单一容量约束\citep{maddah2010dynamic}。Ayvaz-Cavdaroglu、Gauri 和 Webster 的实证研究则把邮轮收益管理理解为价格优化和容量配置问题，并考虑消费者在不同出发日期、目的地和舱型之间的替代关系\citep{ayvazcavdaroglu2019empirical}。这些研究共同说明，邮轮价格必须在多产品、多舱型、多出发日期和有限容量约束下理解。
+
+
+\subsection{旅游与邮轮研究中的机器学习方法}
+
+旅游需求预测研究已经广泛使用机器学习和大数据变量。Xie、Qian 和 Wang 使用搜索查询数据和经济指标预测中国邮轮旅游需求，说明搜索大数据和机器学习能够改善邮轮需求预测\citep{xie2021forecasting}。Guizzardi、Pons、Angelini 和 Ranieri 则提出使用在线动态价格形成的价格指数预测旅游住宿需求，认为公开价格本身可以作为供给侧对未来需求预期的高频信号\citep{guizzardi2021bigdata}。
+
+
+这些研究与本文有两点直接关系。第一，旅游需求和价格并不只由传统季节变量解释，搜索数据、在线价格、日历事件和企业报价行为都可能包含有效信息。第二，机器学习模型适合处理旅游产品中的非线性关系和交互效应，例如“节假日效应是否因舱型不同而变化”“提前期效应是否在热门航线中更强”。因此，本文采用梯度提升树而不是单一线性回归作为主模型。
+
+
+不过，机器学习在旅游研究中的一个常见问题是可解释性不足。高预测精度并不等于理解价格机制。为做到高准确率和高可解释性，本文采用两步策略：先用完整模型检验预测能力，再用去除历史价格的结构模型解释旅游产品属性和外部需求变量的作用，最后用双重机器学习估计节假日窗口的条件价格效应。
+
+\section{研究方法}
+
+\subsection{研究设计}
+
+本文的研究思路是对传统邮轮享乐定价模型\citep{espinetrius2018hedonic}的机器学习扩展：在保留“价格=属性隐含价值之和”这一基本框架的同时，用树模型与双重机器学习替代线性回归，以处理非线性、交互效应与混杂控制问题。本文采用“描述统计、机器学习预测、结构解释、双重机器学习估计”的研究设计。这是因为，Disney 邮轮价格同时具有旅游产品属性差异和动态定价特征。如果只比较节假日和非节假日均价，结论容易受到舱型、船只、航线和出发月份的混杂影响；如果只建立高精度预测模型，又可能因为历史价格过强而掩盖外部需求变量的作用。因此，本文将预测模型、结构解释模型和准因果估计分开处理，以实现高准确率和高可解释性。
+
+
+研究问题可以具体化为三个：
+
+
+\begin{enumerate}
+\item 假期需求变量组是否能解释 Disney 邮轮每晚价格差异？
+\item 在含有历史价格变量的预测模型中，外部需求变量的重要性是否会被历史价格吸收？
+\item 控制可观测因素后，重大节假日前后 7 天内出发是否仍然对应更高价格？
+\end{enumerate}
+
+
+\subsection{数据与样本构建}
+
+本文的价格数据收集自 Disney Cruise Price Tracker 的 Cruise History 页面。每条记录对应一个“独立航次、舱型、观察日期”的公开报价。本文将原始总价转换为每晚价格：
+
+
+\[
+\text{price\_per\_night}=\frac{\text{price\_usd}}{\text{nights}}.
+\]
+
+
+这样处理是因为不同邮轮航程晚数差异明显，直接比较总价会把航程长度和每晚价格混在一起。模型目标变量采用 \texttt{log1p(price\_per\_night)}，原因是邮轮价格右偏明显，Concierge 等高价舱型会使原始价格分布出现长尾。对数变换可以降低极端价格对模型训练和因果估计的影响。
+
+
+样本范围与时间划分如表~\ref{tab:sample-range} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{建模样本范围与时间划分}
+\label{tab:sample-range}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{维度} & \textbf{数量或范围} \\
+\midrule
+建模记录数 & 178,233 \\
+训练集记录数 & 141,004 \\
+测试集记录数 & 37,229 \\
+独立航次数 & 180 \\
+船只数 & 8 \\
+舱型数 & 4 \\
+价格观察日期 & 2024-11-24 至 2026-05-10 \\
+邮轮出发日期 & 2024-11-30 至 2027-09-09 \\
+测试集起始观察日期 & 2026-01-28 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\subsection{变量设计}
+\label{sec:variables}
+
+本文的一条建模记录是在 \texttt{observed\_date} 对某一个
+\texttt{cruise\_id} 与 \texttt{cabin} 组合观察到的一次公开报价。
+\texttt{cruise\_id} 由出发日期、返航日期和船只标识形成，用于区分
+180 个独立航次并构造历史价格序列，但不直接作为模型解释变量。模型中的
+\texttt{route} 则是出发港与到达港组成的港口对，共有 16 个类别，不能与
+180 个独立航次混为一谈。除特别说明外，下表中的``范围''均指清洗后
+178,233 条建模记录中的实际样本范围，而不是变量的理论上下限；类别数指
+编码前的实际类别数；所有日期窗口均包含边界日期；二元变量取值为 0 或 1，
+1 表示满足相应条件。
+
+被解释变量是每晚价格 \texttt{price\_per\_night}。原始公开报价和模型目标
+变量的定义如表~\ref{tab:variables-outcome} 所示。模型训练使用对数目标，描述统计、预测误差和经济含义解释
+仍转换回美元/晚。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.22\textwidth}
+    >{\raggedright\arraybackslash}p{0.38\textwidth}
+    >{\raggedright\arraybackslash}p{0.15\textwidth}
+    >{\raggedright\arraybackslash}p{0.15\textwidth}
+}
+\caption{Disney 邮轮价格模型的被解释变量与目标变量定义}\label{tab:variables-outcome}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围 \\
+\midrule
+\endfirsthead
+\caption[]{Disney 邮轮价格模型的被解释变量与目标变量定义（续）}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{price_usd}
+& 从价格追踪页面解析得到的单次航次公开总报价
+& 美元/航次
+& 1,077.90 至 50,515.72 \\
+\nolinkurl{price_per_night}
+& \nolinkurl{price_usd} / \nolinkurl{nights}
+& 美元/晚
+& 248.16 至 8,162.78 \\
+模型目标 $Y$
+& \nolinkurl{log1p(price_per_night)}
+& 连续变量
+& 5.5181 至 9.0075 \\
+\end{longtable}
+\endgroup
+
+\subsubsection{产品与航线属性变量}
+
+第一组是产品与航线属性变量。这组变量描述消费者实际购买的航次、舱型和
+目的地组合。类别变量保留原始文本标签，随后由
+\texttt{OneHotEncoder} 转换为模型输入，具体定义如表~\ref{tab:variables-product-route} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.22\textwidth}
+    >{\raggedright\arraybackslash}p{0.40\textwidth}
+    >{\raggedright\arraybackslash}p{0.13\textwidth}
+    >{\raggedright\arraybackslash}p{0.15\textwidth}
+}
+\caption{Disney 邮轮产品与航线属性变量的定义}\label{tab:variables-product-route}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围或类别 \\
+\midrule
+\endfirsthead
+\caption[]{Disney 邮轮产品与航线属性变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围或类别 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{cabin}
+& 舱型，代表住宿空间、窗景、阳台和服务层级
+& 类别变量
+& 4 类：Inside、Oceanview、Verandah、Concierge \\
+\nolinkurl{itinerary}
+& 价格页面给出的行程类型标签，代表目的地区域和旅游体验
+& 类别变量
+& 15 类，例如 Bahamian、Alaskan、Eastern Caribbean 和
+  Western Caribbean Cruise \\
+\nolinkurl{departure_port}
+& 航次出发港
+& 类别变量
+& 11 类 \\
+\nolinkurl{arrival_port}
+& 航次到达港
+& 类别变量
+& 13 类 \\
+\nolinkurl{route}
+& \nolinkurl{departure_port} + $\rightarrow$ + \nolinkurl{arrival_port}，
+  表示港口对航线，而不是独立航次
+& 类别变量
+& 16 类 \\
+\nolinkurl{nights}
+& 航程晚数
+& 晚
+& 3、4、5、7、8、10、13、15 \\
+\nolinkurl{port_count}
+& 将原始 \nolinkurl{ports} 字段按分号拆分后，统计非空途经或停靠港口条目数；
+  不重复计入单独存储的出发港和到达港
+& 个
+& 1 至 6 \\
+\end{longtable}
+\endgroup
+
+\subsubsection{船只规格和设施变量}
+
+第二组是船只规格和设施变量。船只规格通过 \texttt{ship} 字段与每条价格
+记录合并，因此同一艘船的规格值在不同报价记录中保持不变。
+\texttt{capacity} 是公开资料中的载客量，不是真实已售乘客数；所有
+``每名乘客''或``每千名乘客''指标都使用该载客量作为分母。船只规格变量的定义如表~\ref{tab:variables-ship-specs} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.28\textwidth}
+    >{\raggedright\arraybackslash}p{0.34\textwidth}
+    >{\raggedright\arraybackslash}p{0.13\textwidth}
+    >{\raggedright\arraybackslash}p{0.15\textwidth}
+}
+\caption{Disney 邮轮船只规格变量的定义}\label{tab:variables-ship-specs}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围或类别 \\
+\midrule
+\endfirsthead
+\caption[]{Disney 邮轮船只规格变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 单位或类型 & 样本内范围或类别 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{ship}
+& 执行航次的 Disney 邮轮
+& 类别变量
+& 8 艘 \\
+\nolinkurl{ship_class}
+& 船级
+& 类别变量
+& 4 类：Magic、Dream、Wish、Global \\
+\nolinkurl{gross_tonnage}
+& 船只总吨位
+& 总吨
+& 84,000 至 208,108 \\
+\nolinkurl{capacity}
+& 船只公开载客量
+& 人
+& 2,713 至 6,700 \\
+\nolinkurl{crew}
+& 船员数
+& 人
+& 950 至 2,300 \\
+\nolinkurl{staterooms}
+& 客房数
+& 间
+& 875 至 2,111 \\
+\nolinkurl{length_ft}
+& 船长
+& 英尺
+& 984 至 1,122 \\
+\nolinkurl{speed_knots}
+& 公布航速
+& 节
+& 19.5 至 23.0 \\
+\nolinkurl{passenger_decks}
+& 乘客甲板数
+& 层
+& 11 至 19 \\
+\nolinkurl{ship_age_years_at_departure}
+& (\nolinkurl{departure_date} $-$ \nolinkurl{maiden_voyage_date}) / 365.25
+& 年
+& $-0.21$ 至 29.11 \\
+\nolinkurl{gross_tonnage_per_passenger}
+& \nolinkurl{gross_tonnage} / \nolinkurl{capacity}
+& 总吨/人
+& 30.96 至 36.00 \\
+\nolinkurl{crew_per_passenger}
+& \nolinkurl{crew} / \nolinkurl{capacity}
+& 人/人
+& 0.3433 至 0.3888 \\
+\nolinkurl{staterooms_per_passenger}
+& \nolinkurl{staterooms} / \nolinkurl{capacity}
+& 间/人
+& 0.3115 至 0.3225 \\
+\end{longtable}
+\endgroup
+
+\texttt{ship\_age\_years\_at\_departure} 的最小值略低于 0，是因为样本中有
+2 个 Disney Adventure 计划航次的出发日期早于本文采用的公开首航日期，
+共涉及 1,193 条报价记录。该负值反映公开排期与规格资料之间的时间差，
+不应解释为实际负船龄。
+
+设施变量来自 Disney 官方 onboard activities 列表中与船只和设施标签相匹配
+的条目数。它们衡量的是网站可见的设施或活动供给，不一定等于船上物理空间
+的唯一数量。同一条目可能同时属于多个标签，因此
+\texttt{total\_counted\_activity\_count} 是各标签计数之和，不能解释为
+去重后的设施总数。设施与设施密度变量的定义如表~\ref{tab:variables-ship-amenities} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.30\textwidth}
+    >{\raggedright\arraybackslash}p{0.36\textwidth}
+    >{\raggedright\arraybackslash}p{0.11\textwidth}
+    >{\raggedright\arraybackslash}p{0.13\textwidth}
+}
+\caption{Disney 邮轮船只设施与设施密度变量的定义}\label{tab:variables-ship-amenities}\\
+\toprule
+变量 & 仔细定义 & 单位 & 样本内范围 \\
+\midrule
+\endfirsthead
+\caption[]{Disney 邮轮船只设施与设施密度变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 单位 & 样本内范围 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{dining_venue_count}
+& 餐饮标签条目数
+& 个
+& 12 至 22 \\
+\nolinkurl{main_dining_count}
+& 主餐厅标签条目数
+& 个
+& 1 至 3 \\
+\nolinkurl{adult_exclusive_dining_count}
+& 成人专属餐饮标签条目数
+& 个
+& 1 至 2 \\
+\nolinkurl{nightclub_lounge_count}
+& 夜总会和酒吧休息室标签条目数
+& 个
+& 8 至 12 \\
+\nolinkurl{shop_count}
+& 商店标签条目数
+& 个
+& 6 至 13 \\
+\nolinkurl{character_experience_count}
+& 角色互动体验标签条目数
+& 个
+& 5 至 12 \\
+\nolinkurl{deck_party_count}
+& 甲板派对标签条目数
+& 个
+& 1 至 6 \\
+\nolinkurl{live_show_entertainment_count}
+& 现场演出和娱乐标签条目数
+& 个
+& 15 至 18 \\
+\nolinkurl{spa_salon_count}
+& Spa 和沙龙标签条目数
+& 个
+& 2 至 4 \\
+\nolinkurl{sports_recreation_count}
+& 运动娱乐标签条目数
+& 个
+& 6 至 11 \\
+\nolinkurl{pool_count}
+& 泳池标签条目数
+& 个
+& 2 至 8 \\
+\nolinkurl{youth_club_count}
+& 儿童和青少年俱乐部标签条目数
+& 个
+& 4 至 5 \\
+\nolinkurl{total_counted_activity_count}
+& 上述 12 类标签条目数之和
+& 个
+& 75 至 99 \\
+\nolinkurl{dining_venues_per_1000_capacity}
+& $1{,}000 \times$ \nolinkurl{dining_venue_count} / \nolinkurl{capacity}
+& 个/千名载客量
+& 3.00 至 4.42 \\
+\nolinkurl{main_dining_per_1000_capacity}
+& $1{,}000 \times$ \nolinkurl{main_dining_count} / \nolinkurl{capacity}
+& 个/千名载客量
+& 0.15 至 1.11 \\
+\nolinkurl{pools_per_1000_capacity}
+& $1{,}000 \times$ \nolinkurl{pool_count} / \nolinkurl{capacity}
+& 个/千名载客量
+& 0.45 至 2.00 \\
+\nolinkurl{lounges_per_1000_capacity}
+& $1{,}000 \times$ \nolinkurl{nightclub_lounge_count} / \nolinkurl{capacity}
+& 个/千名载客量
+& 1.34 至 3.00 \\
+\nolinkurl{activity_count_per_1000_capacity}
+& $1{,}000 \times$ \nolinkurl{total_counted_activity_count} /
+  \nolinkurl{capacity}
+& 个/千名载客量
+& 12.54 至 30.59 \\
+\end{longtable}
+\endgroup
+
+\subsubsection{时间变量}
+
+第三组是时间变量。它们分别描述航次发生时间、报价被观察的时间和提前预订
+窗口。月份的原始整数值与周期编码同时进入模型，以表达 12 月和 1 月在
+日历上相邻的关系。时间变量的定义如表~\ref{tab:variables-time} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.28\textwidth}
+    >{\raggedright\arraybackslash}p{0.38\textwidth}
+    >{\raggedright\arraybackslash}p{0.12\textwidth}
+    >{\raggedright\arraybackslash}p{0.12\textwidth}
+}
+\caption{Disney 邮轮价格模型时间变量的定义}\label{tab:variables-time}\\
+\toprule
+变量 & 仔细定义 & 单位或编码 & 样本内范围 \\
+\midrule
+\endfirsthead
+\caption[]{Disney 邮轮价格模型时间变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 单位或编码 & 样本内范围 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{days_to_departure}
+& (\nolinkurl{departure_date} $-$ \nolinkurl{observed_date}) 的自然日数
+& 天
+& 3 至 649 \\
+\nolinkurl{days_to_departure_log1p}
+& \nolinkurl{log1p(days_to_departure)}
+& 连续变量
+& 1.3863 至 6.4770 \\
+\nolinkurl{days_since_first_observed}
+& 当前 \nolinkurl{observed_date} 距同一 \nolinkurl{cruise_id} 与
+  \nolinkurl{cabin} 组合首次被观察日期的自然日数
+& 天
+& 0 至 529 \\
+\nolinkurl{departure_month}
+& 出发月份
+& 月份整数
+& 1 至 12 \\
+\nolinkurl{departure_month_sin}、\nolinkurl{departure_month_cos}
+& 分别为出发月份 $m$ 的 $\sin(2\pi m/12)$ 与 $\cos(2\pi m/12)$
+& 周期编码
+& $-1$ 至 1 \\
+\nolinkurl{departure_dayofweek}
+& 出发日期是星期几，星期一为 0，星期日为 6
+& 整数编码
+& 0 至 6 \\
+\nolinkurl{departure_weekofyear}
+& 出发日期的 ISO 周序号
+& 周
+& 1 至 53 \\
+\nolinkurl{observed_month}
+& 报价观察月份
+& 月份整数
+& 1 至 12 \\
+\nolinkurl{observed_month_sin}、\nolinkurl{observed_month_cos}
+& 分别为观察月份 $m$ 的 $\sin(2\pi m/12)$ 与 $\cos(2\pi m/12)$
+& 周期编码
+& $-1$ 至 1 \\
+\nolinkurl{observed_dayofweek}
+& 观察日期是星期几，星期一为 0，星期日为 6
+& 整数编码
+& 0 至 6 \\
+\nolinkurl{observed_weekofyear}
+& 观察日期的 ISO 周序号
+& 周
+& 1 至 52 \\
+\nolinkurl{observed_year}
+& 报价观察年份
+& 年
+& 2024 至 2026 \\
+\end{longtable}
+\endgroup
+
+\subsubsection{历史价格变量}
+
+第四组是历史价格变量，仅用于完整预测模型。对每一个 \texttt{cruise\_id}
+与 \texttt{cabin} 组合，本文先按 \texttt{observed\_date} 升序排列，再对
+价格序列执行一期滞后，因此当前报价和未来报价不会进入历史特征。这里的
+``7 次观察''和``30 次观察''是报价被记录的次数，不是 7 个或 30 个自然日。
+所有历史价格变量的单位均为美元/晚，具体定义如表~\ref{tab:variables-price-history} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.31\textwidth}
+    >{\raggedright\arraybackslash}p{0.35\textwidth}
+    >{\raggedright\arraybackslash}p{0.14\textwidth}
+    >{\raggedright\arraybackslash}p{0.10\textwidth}
+}
+\caption{完整预测模型历史价格变量的定义}\label{tab:variables-price-history}\\
+\toprule
+变量 & 仔细定义 & 非缺失样本范围 & 因历史不足而缺失的记录数 \\
+\midrule
+\endfirsthead
+\caption[]{完整预测模型历史价格变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 非缺失样本范围 & 因历史不足而缺失的记录数 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{previous_price_per_night}
+& 前 1 次观察的每晚价格
+& 248.16 至 8,162.78
+& 712 \\
+\nolinkurl{price_lag_7_observations}
+& 前 7 次观察的每晚价格
+& 248.16 至 8,162.78
+& 4,949 \\
+\nolinkurl{rolling_7_observation_price_mean}
+& 当前观察之前最多 7 次价格的均值，至少需要 2 次历史观察
+& 248.16 至 8,162.78
+& 1,423 \\
+\nolinkurl{rolling_30_observation_price_mean}
+& 当前观察之前最多 30 次价格的均值，至少需要 5 次历史观察
+& 248.16 至 7,574.45
+& 3,543 \\
+\nolinkurl{rolling_7_observation_price_std}
+& 当前观察之前最多 7 次价格的标准差，至少需要 2 次历史观察
+& 0.00 至 3,323.66
+& 1,423 \\
+\nolinkurl{previous_7_observation_price_change}
+& \nolinkurl{previous_price_per_night} $-$
+  \nolinkurl{price_lag_7_observations}
+& $-6{,}218.00$ 至 6,218.00
+& 4,949 \\
+\end{longtable}
+\endgroup
+
+序列开头因历史不足产生的缺失值被保留，由
+\texttt{HistGradientBoostingRegressor} 直接处理。历史价格高度浓缩了
+库存、需求和企业定价策略信息，因此适合预测，但不适合直接解释结构性
+价格机制。
+
+\subsubsection{假期需求变量}
+
+第五组是假期需求变量组。本文先为每一年构造 9 个美国重大节假日锚点：
+元旦、马丁·路德·金纪念日、总统日、阵亡将士纪念日、六月节、美国独立日、
+劳动节、感恩节和圣诞节。\texttt{major\_holiday\_departure\_window\_7d}
+表示出发日期距最近锚点不超过 7 天，因此实际覆盖节假日前 7 天、节假日当天
+和节假日后 7 天，共 15 个可能日期；14 天窗口同理覆盖 29 个可能日期。假期需求代理变量的定义如表~\ref{tab:variables-external-demand} 所示。
+
+\begingroup
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{
+    >{\raggedright\arraybackslash}p{0.31\textwidth}
+    >{\raggedright\arraybackslash}p{0.35\textwidth}
+    >{\raggedright\arraybackslash}p{0.10\textwidth}
+    >{\raggedright\arraybackslash}p{0.14\textwidth}
+}
+\caption{美国假期需求代理变量的定义}\label{tab:variables-external-demand}\\
+\toprule
+变量 & 仔细定义 & 样本内范围 & 取值为 1 的记录数及占比 \\
+\midrule
+\endfirsthead
+\caption[]{美国假期需求代理变量的定义（续）}\\
+\toprule
+变量 & 仔细定义 & 样本内范围 & 取值为 1 的记录数及占比 \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\nolinkurl{nearest_us_holiday_days}
+& 出发日期与最近美国重大节假日锚点之间的绝对自然日距离
+& 0 至 51 天
+& 不适用 \\
+\nolinkurl{major_holiday_departure_window_7d}
+& \nolinkurl{nearest_us_holiday_days} $\leq 7$
+& 0 或 1
+& 72,743，40.81\% \\
+\nolinkurl{major_holiday_departure_window_14d}
+& \nolinkurl{nearest_us_holiday_days} $\leq 14$
+& 0 或 1
+& 102,325，57.41\% \\
+\nolinkurl{sailing_over_major_us_holiday}
+& 存在重大节假日满足
+  \nolinkurl{departure_date} $\leq$ \nolinkurl{holiday_date}
+  $\leq$ \nolinkurl{return_date}
+& 0 或 1
+& 24,024，13.48\% \\
+\nolinkurl{us_summer_break_departure}
+& 出发日期的月日位于 6 月 1 日至 8 月 15 日
+& 0 或 1
+& 35,950，20.17\% \\
+\nolinkurl{us_spring_break_departure}
+& 出发日期的月日位于 3 月 10 日至 4 月 20 日
+& 0 或 1
+& 23,366，13.11\% \\
+\nolinkurl{us_winter_break_departure}
+& 出发日期的月日位于 12 月 20 日至次年 1 月 5 日
+& 0 或 1
+& 6,294，3.53\% \\
+\nolinkurl{days_to_thanksgiving}
+& 出发日期与同年感恩节之间的绝对自然日距离
+& 1 至 327 天
+& 不适用 \\
+\nolinkurl{us_thanksgiving_break_departure}
+& \nolinkurl{days_to_thanksgiving} $\leq 5$
+& 0 或 1
+& 4,661，2.62\% \\
+\nolinkurl{us_school_break_departure}
+& 暑假、春假、寒假或感恩节假期窗口中至少一个变量等于 1
+& 0 或 1
+& 70,271，39.43\% \\
+\nolinkurl{external_demand_score}
+& \nolinkurl{major_holiday_departure_window_7d} $+$
+  \nolinkurl{sailing_over_major_us_holiday} $+$
+  \nolinkurl{us_school_break_departure}
+& 0 至 3
+& 0 分 62,508；1 分 73,077；2 分 33,983；3 分 8,665 \\
+\nolinkurl{external_peak_demand}
+& \nolinkurl{external_demand_score} $\geq 1$
+& 0 或 1
+& 115,725，64.93\% \\
+\nolinkurl{external_strong_peak_demand}
+& \nolinkurl{external_demand_score} $\geq 2$
+& 0 或 1
+& 42,648，23.93\% \\
+\end{longtable}
+\endgroup
+
+暑假、春假、寒假和感恩节假期变量使用固定、可复现的美国日历规则，并不等同于每个州、学区或家庭的真实放假日期。这些变量也不直接观测订单量、舱位库存或搜索量，只能解释为家庭旅游需求强度的日历代理变量。
+
+完整预测模型使用上述五组解释变量；结构解释模型删除第四组历史价格变量；双重机器学习中仅将\texttt{major\_holiday\_departure\_window\_7d} 作为处理变量，其他与其重叠或由其构造的假期需求变量不进入控制集。
+
+
+
+\subsection{预测模型与结构解释模型}
+
+本文使用 scikit-learn 的 \texttt{HistGradientBoostingRegressor}\citep{sklearnhistgbr}。选择该模型有三个原因。第一，样本量超过 17 万，直方图梯度提升树适合中大型表格数据。第二，邮轮价格与解释变量之间可能存在非线性关系，例如距离出发天数的影响可能在临近出发时更强。第三，旅游变量之间可能存在交互关系，例如节假日窗口在 Inside 舱型或新船上可能更明显，树模型能较自然地捕捉这类交互。
+完整预测模型包含所有变量，包括历史价格变量。它的作用是基于某条航线此前的报价轨迹，预测之后观察到的价格。
+
+
+结构解释模型去除所有历史价格变量。它的作用是评估在不依赖历史报价的情况下，通过舱型、航线、船只、设施、时间和外部需求变量本身能解释多少价格差异。
+
+
+两个模型都使用时间顺序切分训练集和测试集，而不是随机切分。具体做法是以 2026-01-28 为测试集起点，较早观察日期用于训练，较晚观察日期用于测试。这一做法更接近真实预测场景，也能降低未来信息泄露风险。
+
+为了解释模型，本文使用变量组置换重要性\citep{sklearnpermutation}。所谓“打乱变量”，不是在训练模型时故意制造错误数据，而是在模型已经训练完成之后，对测试集做一个敏感性检验。具体做法是：先用原始测试集计算基准 MAE；然后选择某一组变量，例如 \texttt{price\_history}，把这一组变量在测试集不同样本之间随机重排；最后用同一个模型重新预测，并观察 MAE 增加多少。
+
+
+这样做的逻辑是，随机重排会保留该变量组自身的取值分布，但会破坏它与具体航线、舱型、观察日期和价格之间的对应关系。如果模型真的依赖这组变量的有效信息，那么打乱之后模型会失去这部分信息，预测误差就会上升。反过来，如果打乱后误差几乎不变，说明模型并没有明显使用这组变量提供的信息。
+
+
+本文采用“变量组”而不是单个变量置换，是因为很多解释变量在经济含义上属于同一类。例如历史价格包括前一期价格、7 次滞后价格、滚动均价和价格变化；假期需求变量包括节假日窗口、学校假期窗口和需求分数；舱型经过编码后也可能拆成多个模型输入列。如果只打乱其中一个变量，容易低估整个概念的作用。因此，本文按经济含义分组，例如 \texttt{price\_history}、\texttt{cabin}、\texttt{external\_demand\_calendar}（正文称“假期需求变量组”）、\texttt{ship\_specs}、\texttt{departure\_month}、\texttt{route}、\texttt{itinerary} 和 \texttt{days\_to\_departure}。
+
+完整预测模型和结构解释模型的变量组重要性是分别计算的。结构模型重要性不是“完整模型重要性减去历史价格重要性”，也不是每次删除一个变量组后重新训练模型。具体而言，本文先删除 6 个历史价格变量，用 141,004 条训练记录重新训练无历史价格结构模型，再在观察日期不早于 2026-01-28 的 37,229 条测试记录上计算结构模型的基准 MAE。该基准 MAE 为 96.79 美元/晚。
+
+设结构模型为 $f$，测试集真实每晚价格为 $y_i$，原始测试特征为 $X_i$，变量组 $g$ 在第 $r$ 次随机置换后的测试特征为 $X_i^{(g,r)}$。模型预测先从 \texttt{log1p(price\_per\_night)} 通过 \texttt{expm1} 转换回美元/晚，再计算：
+
+\[
+\mathrm{MAE}_{\mathrm{base}}
+=\frac{1}{n}\sum_{i=1}^{n}\left|y_i-f(X_i)\right|,
+\]
+
+\[
+\mathrm{MAE}_{g,r}
+=\frac{1}{n}\sum_{i=1}^{n}\left|y_i-f\!\left(X_i^{(g,r)}\right)\right|,
+\]
+
+\[
+\mathrm{Importance}_{g}
+=\frac{1}{R}\sum_{r=1}^{R}
+\left(\mathrm{MAE}_{g,r}-\mathrm{MAE}_{\mathrm{base}}\right).
+\]
+
+本文使用 $R=3$ 次随机置换和固定随机种子 42。对一个变量组中的所有列，本文在每次重复中使用相同的行置换顺序，从而保留组内变量之间的对应关系，但破坏该变量组与具体航次、舱型、观察日期和价格之间的对应关系。结果表报告的是 3 次 $\mathrm{MAE}_{g,r}-\mathrm{MAE}_{\mathrm{base}}$ 的平均值，重复间标准差保存在重要性结果文件中。
+
+因此，结构模型中某变量组的重要性表示“在已经训练好的无历史价格结构模型中，破坏该组信息后，测试集 MAE 平均增加多少美元/晚”。例如，舱型的重要性为 409.16，表示打乱舱型后结构模型的测试集 MAE 从 96.79 美元/晚上升到平均约 505.95 美元/晚；假期需求变量组的重要性为 61.32，表示打乱该组后 MAE 上升到平均约 158.11 美元/晚。这些数值衡量模型依赖程度，不表示舱型或假期需求会使实际价格直接上涨相同金额。
+
+
+历史价格变量尤其需要通过这种方式检验。完整预测模型中，历史价格很可能是最强预测信号，但它强到什么程度不能只凭直觉判断。把 \texttt{price\_history} 组打乱，相当于让模型看不到某个航次与舱型组合真实对应的过去报价轨迹。如果此时 MAE 大幅上升，就说明过去报价轨迹对预测未来价格具有核心作用。本文后文报告 \texttt{price\_history} 被打乱后 MAE 增加 562.29 美元/晚，正是这个含义。
+
+
+需要注意，置换重要性不是传统回归系数。它衡量的是某组变量对特定模型预测误差的贡献，而不是“变量增加一单位导致价格变化多少”。如果变量之间高度相关，重要性也可能在相关变量组之间分散。因此，本文将其作为解释线索，而不是严格因果证据。
+
+
+为了估计重大节假日出发窗口的价格效应，本文使用双重机器学习 partialling-out 方法\citep{chernozhukov2018double}。处理变量 \texttt{D} 是 \texttt{major\_holiday\_departure\_window\_7d}，即出发日期是否位于美国重大节假日前后 7 天内。结果变量 \texttt{Y} 是 \texttt{log1p(price\_per\_night)}。控制变量 \texttt{X} 包括舱型、船只、船级、航线、行程类型、出发港、到达港、航程晚数、途经港口数量、船只规格、设施变量、距离出发天数、观察月份、观察星期、观察年份等。
+
+
+该方法的核心思想是先用机器学习模型分别预测 \texttt{E[Y|X]} 和 \texttt{E[D|X]}，再把 \texttt{Y} 和 \texttt{D} 中能够由控制变量解释的部分剔除。最后，用残差化后的处理变量解释残差化后的价格。这样做的原因是，节假日窗口并不是随机分配的；某些节假日航线可能集中在热门船只、热门目的地或特定舱型中。DML 通过灵活控制高维、非线性混杂因素，尝试估计在可比条件下的价格效应。
+
+
+本文使用 3 折 cross-fitting，避免第一阶段模型在同一样本中过拟合后影响第二阶段估计。为了改善共同支撑，本文只保留倾向得分位于 0.01 到 0.99 之间的样本。倾向得分过低或过高的样本缺少可比对照，若强行保留，估计会更多依赖模型外推。
+
+
+需要强调，DML 并不能把观察数据变成随机实验。本文的估计仍依赖条件独立假设：在控制 \texttt{X} 后，节假日窗口与未观测价格冲击近似独立。如果存在未观测库存、促销、广告投放、竞争邮轮价格或真实订单转化率，并且这些因素同时影响节假日窗口和价格，估计仍可能有偏。因此，本文将 DML 结果解释为“在可观测控制变量条件下的准因果效应”。
+
+
+
+模型评价指标包括 MAE、RMSE、MAPE 和 R2。我们设测试集中第 \texttt{i} 条记录的真实每晚价格为 \texttt{y\_i}，模型预测每晚价格为 \texttt{yhat\_i}，测试集样本量为 \texttt{n}。由于模型训练时使用的是 \texttt{log1p(price\_per\_night)}，评价时先把预测值转换回美元/晚，再计算这些指标。
+
+
+MAE，即平均绝对误差，计算方式为：
+
+
+\[
+\mathrm{MAE}=\frac{1}{n}\sum_{i=1}^{n}\left|y_i-\hat{y}_i\right|.
+\]
+
+
+MAE 表示模型平均每条记录会预测错多少美元/晚。本文选择 MAE 作为主要指标，是因为它的单位就是“美元/晚”，最容易转化为旅游管理含义。例如 MAE 为 19.28，意味着模型对每晚价格的平均误差约为 19.28 美元。
+
+
+RMSE，即均方根误差，计算方式为：
+
+
+\[
+\mathrm{RMSE}=\sqrt{\frac{1}{n}\sum_{i=1}^{n}\left(y_i-\hat{y}_i\right)^2}.
+\]
+
+
+RMSE 同样以美元/晚表示，但它会对大误差给予更高惩罚。如果少数高价舱型或特殊航线预测偏差很大，RMSE 会比 MAE 更敏感。本文同时报告 RMSE，是为了观察模型是否只是在普通样本上表现较好，而在高价或异常样本上出现较大偏差。
+
+
+MAPE，即平均绝对百分比误差，计算方式为：
+
+
+\[
+\mathrm{MAPE}=\frac{100}{n}\sum_{i=1}^{n}\left|\frac{y_i-\hat{y}_i}{y_i}\right|.
+\]
+
+
+MAPE 表示预测误差占真实价格的平均比例。它的优点是便于比较不同价格水平的航线和舱型。例如同样误差 50 美元，对于每晚 500 美元的 Inside 舱型和每晚 2000 美元的 Concierge 舱型，实际意义并不相同。本文报告 MAPE，是为了说明误差相对于邮轮价格本身是否足够小。
+
+
+R2，即决定系数，计算方式为：
+
+
+\[
+R^2=1-\frac{\sum_{i=1}^{n}\left(y_i-\hat{y}_i\right)^2}{\sum_{i=1}^{n}\left(y_i-\bar{y}\right)^2}.
+\]
+
+
+R2 衡量模型相对于“总是预测测试集平均价格”的基准模型，减少了多少平方误差。R2 越接近 1，说明模型对测试集价格差异的解释能力越强。本文使用 R2 是为了呈现整体拟合程度，但不把 R2 解释为因果证据。高 R2 只能说明模型能预测价格，不代表模型已经解释了价格为什么形成。
+
+
+
+
+
+\section{结果}
+
+在结果部分，我们会先报告模型整体结果，再把数值结果转化为旅游行业含义，并按属性类别分别讨论。
+
+
+\subsection{描述性证据：外部需求与观察价格}
+
+按假期高峰需求变量划分，高峰期样本的平均每晚价格为 1090.09 美元，非高峰期为 933.44 美元，二者相差 156.65 美元。中位数方面，高峰期为 900.98 美元，非高峰期为 731.21 美元。描述统计表明，节假日和学校假期相关窗口确实对应更高的公开报价。
+
+
+本文表格中的“报价记录数”指建模数据中的公开报价样本量。每一条记录对应一个“独立航次、舱型、观察日期”的公开报价，因此它不是乘客人数，也不是独立航次数量。同一航次如果在多个日期被观察，且包含多个舱型，就会形成多条报价记录。假期高峰需求状态下的描述统计如表~\ref{tab:external-demand-status} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{假期高峰需求状态与每晚价格}
+\label{tab:external-demand-status}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X*{4}{Y}@{}}
+\toprule
+\textbf{假期需求状态} & \textbf{报价记录数} & \textbf{独立航次数} & \textbf{平均每晚价格} & \textbf{中位每晚价格} \\
+\midrule
+非高峰 & 62,508 & 63 & 933.44 & 731.21 \\
+高峰 & 115,725 & 117 & 1090.09 & 900.98 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_external_demand_score_gradient.png}
+\caption{假期需求分数与每晚价格}
+\label{fig:results-external-demand-score-gradient}
+\end{figure}
+
+
+进一步把假期需求拆分为 0 到 3 分后，可以看到价格并不是只在“高峰/非高峰”之间跳变，而是呈现阶梯式上升。这里的 0 到 3 分是三个二元指标相加得到：第一，出发日期是否位于美国主要节假日前后 7 天内；第二，航程本身是否覆盖美国主要节假日；第三，出发日期是否位于典型学校假期窗口，包括暑假、春假、寒假或感恩节假期。因此，0 分表示三个条件都不满足，1 分表示满足其中一个条件，2 分表示满足两个条件，3 分表示三个条件同时满足。本文中的“高峰期”则定义为假期需求分数大于等于 1。0 分报价记录的平均每晚价格为 933.44 美元；1 分报价记录上升到 1047.99 美元；2 分报价记录为 1149.04 美元；3 分报价记录达到 1213.96 美元。与 0 分相比，3 分报价记录均价高出 280.53 美元，比例为 30.05\%。具体分组统计如表~\ref{tab:external-demand-score} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{假期需求分数与每晚价格}
+\label{tab:external-demand-score}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X*{6}{Y}@{}}
+\toprule
+\textbf{假期需求分数} & \textbf{报价记录数} & \textbf{独立航次数} & \textbf{平均每晚价格} & \textbf{中位每晚价格} & \textbf{较 0 分均价差} & \textbf{较 0 分比例} \\
+\midrule
+0 & 62,508 & 63 & 933.44 & 731.21 & 0.00 & 0.00\% \\
+1 & 73,077 & 71 & 1047.99 & 852.83 & 114.55 & 12.27\% \\
+2 & 33,983 & 34 & 1149.04 & 977.08 & 215.60 & 23.10\% \\
+3 & 8,665 & 12 & 1213.96 & 1087.85 & 280.53 & 30.05\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+
+
+
+这个结果具有明确的旅游行业含义。Disney 邮轮的核心客群包含大量家庭游客，家庭游客的出行时间往往受到学校假期、感恩节、圣诞节、新年和暑假约束。当这些日历约束叠加时，消费者可替代的出发日期减少，价格敏感性下降，邮轮公司也更容易通过收益管理把需求压力反映到公开报价中。因此，假期需求分数越高，价格越高，并不只是“旺季更贵”的一般描述，而是说明家庭旅游产品会受到细粒度日历冲击影响。
+
+
+但是，上述均值差异不能直接解释为节假日导致价格上涨。高峰期样本可能更多集中在热门月份、新船、短航线或高等级舱型中。因此，后续结果重点关注控制产品属性和观察条件之后的模型结果。
+
+
+\subsection{模型表现}
+
+完整预测模型与无历史价格结构模型在时间留出测试集上的表现如表~\ref{tab:model-performance} 所示。
+
+\begin{table}[htbp]
+\centering
+\caption{完整预测模型与结构解释模型的测试集表现}
+\label{tab:model-performance}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X*{4}{Y}@{}}
+\toprule
+\textbf{模型} & \textbf{MAE 美元/晚} & \textbf{RMSE 美元/晚} & \textbf{MAPE} & \textbf{R2} \\
+\midrule
+完整预测模型 & 19.28 & 143.76 & 0.95\% & 0.955 \\
+无历史价格结构模型 & 96.79 & 314.30 & 6.69\% & 0.783 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+完整预测模型的 MAE 为 19.28 美元/晚，MAPE 低于 1\%，说明加入历史价格变量后，模型能够较准确地预测未来观察日期的价格。R2 达到 0.955，表明测试集大部分价格波动都能被模型解释。这符合动态定价产品的特点：同一航线和舱型的历史价格已经包含大量需求、库存和企业定价信息。
+
+
+结构解释模型去除历史价格后，MAE 上升到 96.79 美元/晚，R2 下降到 0.783。这个下降是预期之内的，因为结构模型不再使用最强的历史价格信号。但 0.783 的 R2 仍然说明，舱型、船只、航线、出发月份、提前期和外部需求变量本身已经能够解释相当多的价格差异。对旅游管理论文而言，结构模型更有解释价值，因为它把“模型为什么能预测价格”转化为“哪些旅游产品属性和市场条件影响价格”。
+
+
+\subsection{变量重要性与属性排序}
+
+完整预测模型的变量组置换重要性如表~\ref{tab:full-model-importance} 所示。
+
+\begin{table}[htbp]
+\centering
+\caption{完整预测模型的变量组置换重要性}
+\label{tab:full-model-importance}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{变量组} & \textbf{打乱后 MAE 增加（美元/晚）} \\
+\midrule
+历史价格 & 562.29 \\
+舱型 & 27.29 \\
+船只规格 & 2.41 \\
+出发月份 & 0.49 \\
+假期需求变量组 & 0.44 \\
+首次观察后经过天数 & 0.43 \\
+航程晚数 & 0.17 \\
+船只 & 0.10 \\
+距离出发天数 & 0.10 \\
+行程类型 & 0.06 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+完整模型中历史价格变量组的重要性远高于其他变量组。打乱历史价格变量后，MAE 增加 562.29 美元/晚，说明历史报价是公开价格预测的核心信息来源。假期需求变量组的重要性只有 0.44 美元/晚，并不意味着节假日不重要，而是说明历史价格已经吸收了相当多的节假日需求、库存变化和收益管理信息。
+
+
+无历史价格结构模型的变量组置换重要性如表~\ref{tab:structural-model-importance} 所示。该表使用结构模型在同一时间留出测试集上的基准 MAE 96.79 美元/晚，并报告每个变量组被随机置换 3 次后 MAE 增量的平均值。
+
+\begin{table}[htbp]
+\centering
+\caption{无历史价格结构模型的变量组置换重要性}
+\label{tab:structural-model-importance}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{变量组} & \textbf{打乱后 MAE 增加（美元/晚）} \\
+\midrule
+舱型 & 409.16 \\
+假期需求变量组 & 61.32 \\
+船只规格 & 54.91 \\
+出发月份 & 48.72 \\
+航线 & 34.42 \\
+行程类型 & 29.85 \\
+港口数量 & 24.76 \\
+航程晚数 & 15.25 \\
+距离出发天数 & 14.48 \\
+首次观察后经过天数 & 10.57 \\
+出发星期 & 8.36 \\
+船上活动设施 & 7.24 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_structural_feature_importance.png}
+\caption{结构模型变量组重要性}
+\label{fig:results-structural-feature-importance}
+\end{figure}
+
+
+结构模型中，舱型是最重要的变量组，打乱后 MAE 增加 409.16 美元/晚，即平均置换后 MAE 约为 505.95 美元/晚。这说明住宿等级仍然是 Disney 邮轮价格差异的首要来源。更重要的是，假期需求变量组的重要性达到 61.32 美元/晚，平均置换后 MAE 约为 158.11 美元/晚，排名第二，高于船只规格和出发月份。该变量组对应模型输出中的 \texttt{external\_demand\_calendar}，但正文使用“假期需求变量组”这一更符合中文语境的表述。它包括重大节假日窗口、航程覆盖节假日和学校假期出发等变量，反映家庭游客在特定日历窗口内的集中出行压力。上述重要性是预测误差增量，不是价格溢价或因果效应。
+
+
+这一结果也说明，出发月份和假期需求变量并不是重复的变量。出发月份捕捉的是粗粒度季节性，例如 7 月暑假或 10 月淡季；假期需求变量捕捉的是更细的日历冲击，例如同样是 11 月，感恩节周与普通 11 月工作周并不相同。对于 Disney 这种家庭旅游属性较强的产品，细粒度假期变量具有独立解释价值。
+
+
+\subsection{舱型、产品分层与家庭旅游需求}
+
+舱型对价格的影响最强，且在高峰需求期仍然保持明显差异。高峰期中，Inside、Oceanview、Verandah 和 Concierge 的均价都高于非高峰期。绝对差额最大的是 Concierge，高峰期均价比非高峰期高 272.41 美元/晚；比例差异方面，Inside、Oceanview 和 Verandah 都接近 19\%，说明节假日需求并不只推高高端舱型，也会推高基础和中端舱型。
+
+
+这里的报价记录数与前文一致，指建模样本中的公开报价记录数，而不是独立消费者数量。不同舱型在高峰与非高峰需求状态下的价格差异如表~\ref{tab:cabin-peak-price} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{不同舱型在高峰与非高峰需求状态下的价格差异}
+\label{tab:cabin-peak-price}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X*{6}{Y}@{}}
+\toprule
+\textbf{舱型} & \textbf{非高峰报价记录数} & \textbf{高峰报价记录数} & \textbf{非高峰均价} & \textbf{高峰均价} & \textbf{高峰-非高峰} & \textbf{差异比例} \\
+\midrule
+Inside & 15,550 & 28,793 & 613.61 & 729.00 & 115.39 & 18.80\% \\
+Oceanview & 15,518 & 29,027 & 674.51 & 799.66 & 125.15 & 18.55\% \\
+Verandah & 15,757 & 29,769 & 769.40 & 915.50 & 146.09 & 18.99\% \\
+Concierge & 15,683 & 28,136 & 1671.56 & 1943.97 & 272.41 & 16.30\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_cabin_peak_price.png}
+\caption{舱型与高峰需求价格差异}
+\label{fig:results-cabin-peak-price}
+\end{figure}
+
+
+从旅游产品角度看，舱型不是简单的房间大小变量。Inside 舱型代表最低进入门槛，适合价格敏感但仍希望获得 Disney 主题体验的家庭；Oceanview 和 Verandah 增加窗景或阳台，满足度假体验和停留舒适度；Concierge 则包含更高服务等级和排他性权益。结构模型中舱型的重要性远高于其他变量，说明邮轮公司通过舱型实现清晰的市场细分。
+
+
+船级与舱型交叉后，价格层级更加清楚。Wish 船级在各舱型上均价较高，尤其 Concierge 达到 2070.25 美元/晚；Dream 船级的 Concierge 均价为 1690.71 美元/晚；Magic 船级的 Verandah 和 Concierge 价格也较高。Global 船级均价相对较低，但这需要结合其航线、样本和船只定位理解，不能简单解释为“船越大越便宜”。
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_shipclass_cabin_heatmap.png}
+\caption{船级与舱型均价热力图}
+\label{fig:results-shipclass-cabin-heatmap}
+\end{figure}
+
+
+这一点与邮轮行业的收益管理逻辑一致。邮轮不是单一座位或单一房间产品，而是同一艘船上多个舱型、多个服务等级和多个目标客群共同销售。节假日需求上升时，不同舱型的价格反应取决于各舱型剩余库存、家庭预算约束和游客对空间/服务升级的意愿。基础舱型的相对涨幅接近高端舱型，说明高峰期并不是只由高收入家庭推动，也包括预算型家庭在有限假期窗口内集中预订。
+
+
+\subsection{出发时间、行程、航线与预订窗口效应}
+
+出发月份在结构模型中的重要性为 48.72 美元/晚，说明季节性仍然是价格形成的重要部分。样本中模型平均价格最高的月份是 7 月，达到 1278.94 美元/晚；其次是 6 月和 12 月。最低月份是 10 月，为 862.45 美元/晚；11 月和 1 月也相对较低。这符合家庭度假市场的规律：暑假和年末假期更容易形成需求集中，而秋季开学后需求相对弱。
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{time_effect_departure_month.png}
+\caption{出发月份时间效应}
+\label{fig:time-effect-departure-month}
+\end{figure}
+
+
+距离出发天数的关系不是简单的“越早越便宜”或“越晚越便宜”。0-30 天档位的模型平均价格最高，为 1124.93 美元/晚；181-365 天档位最低，为 1001.07 美元/晚；91-180 天档位又回升到 1092.17 美元/晚。这种非单调关系说明，邮轮定价可能同时受到早鸟销售、库存剩余结构、热门航线售罄速度和临近出发促销策略影响。各提前期档位的结果如表~\ref{tab:days-to-departure-effect} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{距离出发天数分组的价格与模型预测结果}
+\label{tab:days-to-departure-effect}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X*{4}{Y}@{}}
+\toprule
+\textbf{距离出发天数} & \textbf{报价记录数} & \textbf{中位每晚价格} & \textbf{模型平均价格} & \textbf{较最低提前期档位差} \\
+\midrule
+0-30 & 6,449 & 785.09 & 1124.93 & 123.86 \\
+31-60 & 8,067 & 784.53 & 1073.06 & 72.00 \\
+61-90 & 9,015 & 812.99 & 1060.27 & 59.20 \\
+91-180 & 29,579 & 849.10 & 1092.17 & 91.11 \\
+181-365 & 68,181 & 821.32 & 1001.07 & 0.00 \\
+366-730 & 56,942 & 847.42 & 1022.84 & 21.78 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{time_effect_days_to_departure.png}
+\caption{距离出发天数时间效应}
+\label{fig:time-effect-days-to-departure}
+\end{figure}
+
+
+从旅游行业角度看，提前期变量反映的不只是消费者“什么时候买票”，也反映航线销售周期中的库存结构。临近出发时，如果低价舱型已经售罄，公开报价中保留下来的可能是更高舱型或更高价格；如果邮轮公司需要填补剩余容量，也可能出现促销。本文结果显示提前期效应存在，但强度小于舱型、假期需求和出发月份，因此不应把“提前多少天订最便宜”当成唯一策略。
+
+
+行程类型和航线同样具有较强解释力。结构模型中 route 的重要性为 34.42 美元/晚，itinerary 为 29.85 美元/晚，port\_count 为 24.76 美元/晚。行程类型均价显示，Alaskan Cruise 的均价最高，为 1220.63 美元/晚；Eastern Caribbean Cruise 为 1099.13 美元/晚；Bahamian Cruise 为 1078.59 美元/晚。Bahamian Cruise 虽然平均晚数较短，但价格并不低，说明短线航程可能因为适合家庭短假期、靠近 Disney 私人岛和出发港便利性而保持高每晚价格。主要行程类型的描述统计如表~\ref{tab:itinerary-price} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{主要行程类型的报价记录与每晚价格}
+\label{tab:itinerary-price}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.24\textwidth}*{6}{Y}@{}}
+\toprule
+\textbf{行程类型} & \textbf{报价记录数} & \textbf{独立航次数} & \textbf{平均晚数} & \textbf{平均港口数} & \textbf{平均每晚价格} & \textbf{中位每晚价格} \\
+\midrule
+Alaskan Cruise & 10,945 & 14 & 7.0 & 3.7 & 1220.63 & 859.05 \\
+Eastern Caribbean Cruise & 11,421 & 16 & 7.2 & 3.3 & 1099.13 & 880.03 \\
+Bahamian Cruise & 93,686 & 86 & 4.0 & 2.1 & 1078.59 & 877.52 \\
+Western Caribbean Cruise & 21,679 & 26 & 5.5 & 2.5 & 993.19 & 780.07 \\
+Baja Cruise & 7,590 & 6 & 3.5 & 1.7 & 980.83 & 805.51 \\
+Disney Magic at Sea Cruise & 5,504 & 5 & 4.2 & 1.5 & 861.35 & 706.89 \\
+Cruise & 15,228 & 15 & 3.5 & 1.0 & 797.39 & 557.48 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+上述结果说明，邮轮价格应被理解为目的地组合和船上体验的联合价格。港口数量越多并不必然越贵，因为港口吸引力、季节、出发港和船只等级都会共同作用；但港口数量的重要性说明，目的地丰富度确实进入了价格形成过程。
+
+
+\subsection{节假日窗口效应}
+
+前面的描述统计和变量重要性说明，节假日与学校假期相关变量和 Disney 邮轮价格存在明显关系，但这些结果仍然主要是相关性和预测意义上的证据。为了进一步回答“在相似产品条件下，节假日窗口本身是否仍然对应更高价格”，本文使用 DML 估计重大节假日前后 7 天内出发的条件价格效应。
+
+
+在这一部分中，处理组是 \texttt{major\_holiday\_departure\_window\_7d = 1} 的记录，即出发日期位于美国重大节假日前后 7 天内的航线观察；对照组是其他可比航线观察。结果变量为 \texttt{log1p(price\_per\_night)}，因此表中的 DML 估计效应先在对数价格上得到，再通过 \texttt{exp(effect) - 1} 转换为百分比效应。控制变量包括舱型、船只、航线、行程类型、出发港、到达港、航程晚数、船只规格、设施变量、提前期和观察时点等。总体估计结果如表~\ref{tab:dml-effect} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{重大节假日前后 7 天出发窗口的 DML 估计结果}
+\label{tab:dml-effect}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{指标} & \textbf{结果} \\
+\midrule
+原始样本量 & 178,233 \\
+重叠修剪后样本量 & 10,463 \\
+重叠修剪后处理组样本量 & 4,476 \\
+重叠修剪后对照组样本量 & 5,987 \\
+重叠修剪后处理组占比 & 42.78\% \\
+原始价格差异 & 26.42 美元/晚 \\
+原始对数差异对应百分比 & 5.50\% \\
+DML 估计效应 & 26.23\% \\
+95\% 置信区间 & 18.36\% 至 34.63\% \\
+p 值 & 0.0000 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_propensity_overlap.png}
+\caption{DML 倾向得分共同支撑}
+\label{fig:results-propensity-overlap}
+\end{figure}
+
+
+完整样本经过倾向得分 0.01 到 0.99 的重叠修剪后，只保留 10,463 条记录。这说明节假日窗口并不是随机分布的，很多航线在可观测特征下几乎一定或几乎不可能处于处理组。图中的倾向得分分布也显示，处理组和对照组在两端存在明显集中，因此修剪后的样本更适合比较。
+
+
+原始价格差异为 26.42 美元/晚，对数差异对应 5.50\%。而 DML 估计显示，在控制舱型、船只、航线、设施、提前期和观察时点后，重大节假日前后 7 天内出发对应约 26.23\% 的每晚价格溢价，95\% 置信区间为 18.36\% 至 34.63\%。这说明简单均值比较可能低估了节假日窗口在可比样本中的价格效应。
+
+
+从旅游消费角度看，26.23\% 的效应具有明显经济意义。若某条 4 晚航线的基准每晚价格为 1000 美元，则节假日窗口可能对应整条航线约 1000 美元以上的额外成本。对于家庭游客而言，这一差异足以影响出行日期选择和预算安排。对于邮轮企业而言，这说明节假日窗口不只是营销标签，而是可以进入基准定价、舱型库存保护和促销节奏设计的前瞻性需求变量。
+
+总体 DML 结果给出了平均效应，但旅游产品的价格反应通常具有异质性。Disney 邮轮不同船级、舱型和行程类型面向的客群并不完全相同，供给稀缺程度和需求弹性也可能不同。例如，新船可能在节假日更受家庭游客欢迎，基础舱型可能更容易受到预算型家庭集中预订的影响，巴哈马短线航线也可能更适合短假期出游。分组异质性估计如表~\ref{tab:dml-heterogeneity} 所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{重大节假日出发窗口的 DML 分组异质性效应}
+\label{tab:dml-heterogeneity}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}X*{4}{Y}@{}}
+\toprule
+\textbf{分组类型} & \textbf{分组} & \textbf{样本量} & \textbf{处理组占比} & \textbf{估计效应} & \textbf{95\% 置信区间} \\
+\midrule
+ship\_class & Wish & 6,098 & 48.97\% & 69.77\% & 60.16\% 至 79.97\% \\
+cabin & Inside & 2,653 & 43.54\% & 59.99\% & 41.99\% 至 80.27\% \\
+itinerary & Bahamian Cruise & 7,263 & 40.93\% & 26.27\% & 13.86\% 至 40.03\% \\
+cabin & Concierge & 2,553 & 42.42\% & 19.76\% & 4.84\% 至 36.80\% \\
+cabin & Verandah & 2,656 & 42.81\% & 14.81\% & 0.21\% 至 31.54\% \\
+cabin & Oceanview & 2,601 & 42.33\% & 9.89\% & -1.46\% 至 22.54\% \\
+ship\_class & Dream & 3,212 & 41.81\% & 7.88\% & 0.20\% 至 16.14\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{results_dml_heterogeneity_forest.png}
+\caption{DML 分组异质性效应}
+\label{fig:results-dml-heterogeneity-forest}
+\end{figure}
+
+
+Wish 船级和 Inside 舱型的节假日效应最强。Wish 船级较新，亲子吸引力和市场关注度更强，因此节假日需求可能更集中。Inside 舱型通常是预算敏感家庭更可能选择的基础舱型，在高峰期可能更快出现稀缺，从而使相对价格涨幅更大。Bahamian Cruise 的效应为 26.27\%，与总体结果接近，说明巴哈马短线航线对节假日家庭出游需求较敏感。
+
+
+Concierge 的效应为 19.76\%，低于 Inside，但仍显著为正。这说明高端服务舱型虽然价格基准已经较高，但节假日窗口仍会产生额外溢价。Verandah 的效应为 14.81\%，置信区间下界接近 0；Oceanview 的置信区间跨过 0，说明该分组结果不够稳定。Dream 船级效应较低，也提示不同船级的市场热度、航线分布和样本可比性存在差异。
+
+
+这些异质性结果对旅游企业有管理含义。第一，高峰期并不一定优先推高最贵产品，反而可能在基础舱型中表现出更高相对涨幅，因为基础舱型是家庭游客进入 Disney 邮轮体验的价格门槛。第二，新船和热门短线航程可能需要更早进行库存保护，避免低价舱型过快售罄。第三，对于价格敏感客群，旅游平台和旅行顾问可以重点提示非节假日窗口或相邻出发日期的替代方案。
+
+
+\subsection{结果小结}
+
+综合以上结果，Disney 邮轮价格形成机制可以概括为四点。第一，舱型是最强的价格层级变量，说明邮轮价格首先体现住宿等级、服务权益和体验分层。第二，假期需求变量组在结构模型中排名第二，并且 DML 结果显示重大节假日窗口对应约 26.23\% 的条件价格溢价，说明家庭旅游的日历约束具有独立影响。第三，船只规格、行程类型、航线和港口数量共同反映目的地组合与船上体验价值，邮轮不是单纯交通产品，而是移动度假空间和目的地组合的复合产品。第四，出发月份和提前期效应存在但并非单调，说明消费者不能只依赖“提前预订一定便宜”或“淡旺季”这类简单规则判断价格。
+
+
+因此，本文结果支持一个更符合旅游经济学和收益管理视角的解释：Disney 邮轮价格不是由单一因素决定，而是由产品等级、船只体验、目的地组合、出发时间和外部家庭出游需求共同塑造。完整预测模型说明历史价格可以强力预测公开报价；结构模型和 DML 则进一步说明，历史价格背后包含的并不只是惯性，而是产品属性和需求冲击共同作用的结果。
+
+
+\section{讨论}
+
+\subsection{理论讨论}
+
+本文的结果支持一个以“产品属性分层 + 假期需求冲击 + 动态收益管理”为核心的 Disney 邮轮价格解释框架。完整预测模型说明历史报价具有极强预测力，但结构模型和 DML 进一步显示，历史报价背后并不是单纯的价格惯性，而是舱型、船只、行程、出发时间和家庭假期需求共同作用的结果。
+
+
+首先，舱型是最强的价格分层机制。结构模型中，舱型变量组被打乱后 MAE 增加 409.16 美元/晚，远高于其他变量组。这说明 Disney 邮轮价格首先体现住宿等级和服务权益的差异。Inside、Oceanview、Verandah 和 Concierge 不是简单的房间标签，而是代表不同的空间、景观、阳台体验、服务层级和预算门槛。这个结果与邮轮特征价格理论一致：邮轮价格可以被拆解为多个产品属性的隐含价格，其中舱型是最稳定、最容易被消费者识别的属性。
+
+
+其次，假期需求变量组具有独立解释力。该变量组在结构模型中的重要性为 61.32 美元/晚，仅次于舱型。假期需求分数从 0 分上升到 3 分时，平均每晚价格从 933.44 美元上升到 1213.96 美元，呈现清晰的阶梯式关系。这表明节假日和学校假期并不只是“旺季”的粗略替代变量，而是会直接改变家庭游客可出行日期、替代选择和支付意愿的需求约束。对于 Disney 这种亲子和主题娱乐属性突出的邮轮品牌，家庭日历约束本身就是价格形成机制的一部分。
+
+
+第三，DML 结果强化了假期需求效应的解释价值。在控制舱型、船只、航线、设施、提前期和观察时点后，重大节假日前后 7 天内出发对应约 26.23\% 的每晚价格溢价，且置信区间为 18.36\% 至 34.63\%。这说明节假日窗口的价格差异并非完全由船型、航线或月份构成差异造成。换言之，在可比产品条件下，假期窗口本身仍然对应显著更高的公开报价。
+
+
+第四，异质性结果说明价格反应并不是平均地分布在所有产品上。Wish 船级和 Inside 舱型的节假日效应最强，分别达到 69.77\% 和 59.99\%。这提示 Disney 邮轮的节假日溢价可能同时来自两个方向：一是新船或热门船级带来的品牌和体验吸引力，二是基础舱型在高峰期更快变得稀缺。特别是 Inside 舱型的高溢价说明，高峰期并不只推高高端消费，也会推高预算型家庭进入 Disney 邮轮体验的最低门槛。
+
+
+第五，航线、行程和提前期结果说明邮轮不同于普通酒店或交通产品。Alaskan、Eastern Caribbean 和 Bahamian 等行程类型具有不同价格水平，Bahamian Cruise 虽然平均晚数较短，但每晚均价较高，说明短线航程因为适合家庭短假期和港口便利性而具有较强需求。提前期效应也不是单调变化，0-30 天档位价格最高，而 181-365 天档位最低。这表明邮轮收益管理同时受到早鸟销售、舱型库存结构、热门航线售罄速度和临近出发促销策略影响。
+
+
+\subsection{管理启示}
+
+对消费者而言，结果说明比较 Disney 邮轮价格时不能只看总价或出发月份。更合理的比较方式是在相同船只、相同行程、相同舱型和相近提前期下比较每晚价格。如果出行时间具有弹性，避开重大节假日前后 7 天、暑假核心期、寒假和感恩节假期，可能显著降低预算压力。对于预算敏感家庭，Inside 舱型虽然通常是最低门槛，但在节假日窗口的相对涨幅反而可能更强，因此应更早比较相邻日期和替代航线。
+
+
+对 Disney Cruise Line 这类邮轮企业而言，假期需求变量组可以作为收益管理系统中的前瞻性输入。历史价格变量对预测很强，但新航线、新船或尚未形成充分价格历史的出发日期仍需要外部需求信号。重大节假日窗口、航程是否覆盖节假日、学校假期出发等变量可以提前识别需求集中窗口，用于基准定价、舱型库存保护和促销节奏安排。
+
+
+舱型管理应当更精细。结果显示高峰期不仅推高 Concierge，也明显推高 Inside、Oceanview 和 Verandah。企业在节假日窗口中不能只关注高端舱型收益，还需要管理基础舱型的库存释放节奏。若基础舱型过早售罄，可能提高短期收益，但也可能削弱价格敏感家庭进入品牌体验的机会；若释放过多低价库存，则可能低估高峰需求。
+
+
+对旅游平台和旅行顾问而言，本文结果支持更解释性的价格展示方式。平台可以标注某个出发日期是否处于重大节假日窗口、学校假期窗口或航程覆盖节假日，并展示当前报价相对于相同舱型和相同行程历史价格的位置。这类信息比简单展示“低价”“热卖”更有决策价值，也能帮助消费者理解为什么相邻日期或不同舱型存在明显价差。
+
+
+\subsection{局限性与未来研究}
+
+本文仍存在若干局限。第一，假期需求变量组是基于日历规则构造的代理变量，并不能直接观测真实搜索量、订单量、转化率和支付意愿。美国学校假期在不同州和学区之间也存在差异，本文使用典型窗口可能带来测量误差。
+
+
+第二，本文使用的是公开报价，而不是最终成交价格。Disney Cruise Price Tracker 记录的价格不能完全反映优惠券、会员权益、旅行社返利、取消重订、舱房升级和船上消费等因素。尤其是分销渠道可能提供比公司官网更优惠的价格，因此只使用公开网页报价会低估渠道差异对消费者实际支付价格的影响。
+
+
+第三，DML 估计仍依赖可观测控制变量充分的假设。本文无法控制真实剩余库存、预订速度、促销投放、竞争邮轮价格、机票价格、港口酒店价格和宏观消费环境。如果这些未观测因素同时影响节假日窗口和价格，估计结果仍可能混合需求效应和供给侧定价策略效应。
+
+
+第四，异质性估计的分组样本量有限，应被理解为进一步研究线索，而不是对每个船级或舱型的最终判断。Wish 船级和 Inside 舱型的高效应具有管理启示，但仍需要结合更长时间跨度、更多航线和真实库存数据验证。
+
+
+未来研究可以从三个方向推进。第一，加入搜索指数、订单转化、剩余库存和分销渠道报价，区分需求上升与供给侧库存控制。第二，把 Disney 与 Royal Caribbean、Carnival、MSC 或 Norwegian 等其他邮轮品牌进行比较，检验亲子主题品牌是否具有更强的假期溢价。第三，进一步分析舱型内部更细类别，例如具体甲板、房间位置和权益包，以更接近邮轮公司实际收益管理决策。
+
+
+\section{结论}
+
+本文将 Disney 邮轮价格研究从单纯预测扩展到旅游价格机制解释。实证结果显示，完整预测模型在时间留出测试集上的 MAE 为 19.28 美元/晚，MAPE 为 0.95\%，R2 为 0.955，说明历史价格变量能够强力预测未来公开报价。去除历史价格后的结构模型 R2 仍达到 0.783，其中假期需求变量组的重要性为 61.32 美元/晚，仅次于舱型变量，说明节假日和学校假期对 Disney 邮轮价格具有重要解释价值。
+
+
+双重机器学习结果进一步表明，在控制舱型、航线、船只、设施、提前期和观察时点等可观测因素后，重大节假日前后 7 天内出发对应约 26.23\% 的每晚价格溢价，95\% 置信区间为 18.36\% 至 34.63\%。异质性分析显示，该效应在 Wish 船级和 Inside 舱型中更强。
+
+
+总体而言，Disney 邮轮价格既体现产品分层和旅游体验，也受到家庭出游日历约束影响。对消费者来说，节假日和学校假期是理解价格差异的重要线索；对邮轮企业来说，假期需求变量组是动态定价和收益管理中具有前瞻性的输入；对旅游研究来说，结合公开价格数据、产品属性、机器学习解释和准因果估计，能够比单纯价格预测更深入地揭示旅游产品价格形成机制。
+
+\backmatter
+
+\bmhead{利益冲突声明}
+作者声明不存在利益冲突。
+
+\bmhead{伦理声明}
+本文不涉及人类受试者实验。
+
+\bmhead{数据可用性}
+本文使用的公开报价数据整理自 Disney Cruise Price Tracker；建模数据和代码可按课程要求提供。
+
+\bibliography{casrefs}
+
+\end{document}
